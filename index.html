@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>빗면 전자기 유도 시뮬레이션 (ㄷ자형 레일)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #4ade80;
+      --red: #fb7185;
+      --amber: #fbbf24;
+      --purple: #c084fc;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 16px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { font-size: 1.25rem; font-weight: 700; }
+    header p { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+    .presets { display: flex; flex-wrap: wrap; gap: 8px; }
+    .presets button {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .presets button:hover { border-color: var(--accent); color: var(--accent); }
+    .presets button.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 330px;
+      gap: 16px;
+    }
+    @media (max-width: 1020px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .sim-wrap { display: flex; flex-direction: column; gap: 14px; }
+    .view-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .view-label {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .view-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+    .view-btns button {
+      background: #0b1220;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 11px;
+      border-radius: 7px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .view-btns button:hover { border-color: var(--accent); color: var(--accent); }
+    .view-btns button.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    #simCanvas {
+      width: 100%;
+      height: 390px;
+      display: block;
+      border-radius: 8px;
+      background: #0b1220;
+      transition: height 0.15s ease;
+    }
+    #simCanvas.split-mode {
+      height: 520px;
+    }
+    .graphs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 700px) { .graphs { grid-template-columns: 1fr; } }
+    .graph-title {
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      color: var(--muted);
+    }
+    .graph-canvas {
+      width: 100%;
+      height: 190px;
+      display: block;
+      border-radius: 8px;
+      background: #0b1220;
+    }
+
+    .controls { display: flex; flex-direction: column; gap: 14px; }
+    .btn-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 8px; }
+    .btn {
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #0f172a; }
+    .btn-secondary { background: #334155; color: var(--text); }
+    .btn:hover { opacity: 0.9; }
+
+    .status-box {
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.83rem;
+      line-height: 1.6;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+    .slider-group { display: flex; flex-direction: column; gap: 10px; }
+    .slider-item label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      margin-bottom: 3px;
+      color: #cbd5e1;
+    }
+    .slider-item input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .telemetry {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .metric {
+      background: #0b1220;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .metric .k { font-size: 0.72rem; color: var(--muted); }
+    .metric .v { font-size: 0.96rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>빗면 위 ㄷ자형 도선의 전자기 유도 시뮬레이션</h1>
+      <p>연직 아래 방향 자기장 <i>B</i> 속에서 전원 <i>V</i>·저항 <i>R</i>·중력 <i>mg</i>가 함께 작용할 때의 운동 및 수평면 감쇠 진동</p>
+    </div>
+    <div class="presets">
+      <button id="preset1" onclick="applyPreset(1)">Ⅰ. 정지 평형</button>
+      <button id="preset2" onclick="applyPreset(2)">Ⅱ. 빗면 상승</button>
+      <button id="preset3" onclick="applyPreset(3)">Ⅲ. 빗면 하강</button>
+      <button id="preset4" onclick="applyPreset(4)" class="active">Ⅲ 심화. 수평면 감쇠 진동</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="sim-wrap">
+      <div class="card">
+        <div class="view-bar">
+          <span class="view-label">관찰 시점</span>
+          <div class="view-btns">
+            <button id="viewSide" class="active" onclick="setView('side')">측면에서 보기</button>
+            <button id="viewTop" onclick="setView('top')">위에서 보기 (ㄷ자 레일)</button>
+            <button id="viewBoth" onclick="setView('both')">측면 + 위 함께 보기</button>
+          </div>
+        </div>
+        <canvas id="simCanvas"></canvas>
+      </div>
+      <div class="graphs">
+        <div class="card">
+          <div class="graph-title">
+            <span>속도-시간 그래프 v(t) [m/s]</span>
+            <span style="color: var(--amber);">점선: 빗면 이론 종단속도</span>
+          </div>
+          <canvas id="velCanvas" class="graph-canvas"></canvas>
+        </div>
+        <div class="card">
+          <div class="graph-title">
+            <span>전체 전류-시간 그래프 I(t) [A]</span>
+            <span style="color: var(--purple);">점선: 초기 전류 V/R</span>
+          </div>
+          <canvas id="curCanvas" class="graph-canvas"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls card">
+      <div class="btn-row">
+        <button id="startBtn" class="btn btn-primary" onclick="toggleRun()">스위치 닫기 (시작)</button>
+        <button class="btn btn-secondary" onclick="resetSim()">초기화</button>
+        <button class="btn btn-secondary" onclick="clearHistory()">그래프 지움</button>
+      </div>
+
+      <div class="status-box" id="caseBox"></div>
+
+      <div class="telemetry">
+        <div class="metric"><div class="k">시간 t / 위치 s</div><div class="v" id="mPos">0.00 s / 2.50 m</div></div>
+        <div class="metric"><div class="k">순간 속도 v (위쪽 +)</div><div class="v" id="mVel">0.00 m/s</div></div>
+        <div class="metric"><div class="k">유도 기전력 V_유도</div><div class="v" id="mEmf">0.00 V</div></div>
+        <div class="metric"><div class="k">전체 전류 I_tot</div><div class="v" id="mCur">0.00 A</div></div>
+        <div class="metric"><div class="k">수평 자기력 F_B</div><div class="v" id="mFb">0.00 N</div></div>
+        <div class="metric"><div class="k">이론 종단속도 (빗면)</div><div class="v" id="mVt">0.00 m/s</div></div>
+      </div>
+
+      <label class="toggle-row">
+        <input type="checkbox" id="showVectors" checked />
+        힘 벡터 화살표 표시 (중력, 자기력, 분해 성분)
+      </label>
+
+      <div class="slider-group">
+        <div class="slider-item">
+          <label><span>전원 전압 V</span><span id="valV">4.00 V</span></label>
+          <input type="range" id="inV" min="0" max="15" step="0.05" value="4.0" />
+        </div>
+        <div class="slider-item">
+          <label><span>자기장 B (연직 아래)</span><span id="valB">1.00 T</span></label>
+          <input type="range" id="inB" min="0.2" max="3.0" step="0.05" value="1.0" />
+        </div>
+        <div class="slider-item">
+          <label><span>저항 R</span><span id="valR">4.50 Ω</span></label>
+          <input type="range" id="inR" min="0.5" max="10" step="0.1" value="4.5" />
+        </div>
+        <div class="slider-item">
+          <label><span>도체 질량 m</span><span id="valM">0.50 kg</span></label>
+          <input type="range" id="inM" min="0.1" max="2.0" step="0.05" value="0.5" />
+        </div>
+        <div class="slider-item">
+          <label><span>도체 길이 l</span><span id="valL">1.00 m</span></label>
+          <input type="range" id="inL" min="0.5" max="2.5" step="0.1" value="1.0" />
+        </div>
+        <div class="slider-item">
+          <label><span>빗면 각도 θ</span><span id="valTheta">35°</span></label>
+          <input type="range" id="inTheta" min="10" max="60" step="1" value="35" />
+        </div>
+        <div class="slider-item">
+          <label><span>초기 위치 s₀ (0=경계)</span><span id="valS0">2.50 m</span></label>
+          <input type="range" id="inS0" min="-2.5" max="6.5" step="0.1" value="2.5" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const G = 9.8;
+    const S_MIN = -3.4;  // 수평 레일 왼쪽 끝 (전원·저항 쪽 벽)
+    const S_MAX = 7.2;   // 빗면 레일 위쪽 끝
+    const CORNER_W = 0.03; // 경계(s=0)에서의 매끄러운 곡률 반경 (수치 진동 방지)
+
+    // 파라미터 및 상태
+    const params = { V: 4.0, B: 1.0, R: 4.5, m: 0.5, l: 1.0, thetaDeg: 35, s0: 2.5 };
+    let state = { t: 0, s: 2.5, v: 0 };
+    let running = false;
+    let viewMode = 'side'; // 'side' | 'top' | 'both'
+    let history = []; // { t, v, I, s }
+    let lastTime = null;
+
+    function setView(mode) {
+      viewMode = mode;
+      document.getElementById('viewSide').classList.toggle('active', mode === 'side');
+      document.getElementById('viewTop').classList.toggle('active', mode === 'top');
+      document.getElementById('viewBoth').classList.toggle('active', mode === 'both');
+      simCanvas.classList.toggle('split-mode', mode === 'both');
+      renderSim();
+    }
+
+    // 캔버스 참조
+    const simCanvas = document.getElementById('simCanvas');
+    const velCanvas = document.getElementById('velCanvas');
+    const curCanvas = document.getElementById('curCanvas');
+    const simCtx = simCanvas.getContext('2d');
+    const velCtx = velCanvas.getContext('2d');
+    const curCtx = curCanvas.getContext('2d');
+
+    // 위치 s에 따른 국소 경사각 alpha(s)
+    // s < -CORNER_W: 수평면(0), s > CORNER_W: 빗면(theta)
+    function getAlpha(s) {
+      const th = params.thetaDeg * Math.PI / 180;
+      if (s <= -CORNER_W) return 0;
+      if (s >= CORNER_W) return th;
+      const u = (s + CORNER_W) / (2 * CORNER_W);
+      return th * (u * u * (3 - 2 * u)); // Smoothstep
+    }
+
+    // 주어진 (s, v)에서의 전자기·역학 물리량 계산
+    function computePhysics(s, v) {
+      const alpha = getAlpha(s);
+      const cosA = Math.cos(alpha);
+      const sinA = Math.sin(alpha);
+      // s가 증가하는 방향(오른쪽/빗면 위)으로 움직일 때 폐회로 면적 증가 -> 전지 반대 방향 유도기전력
+      const emf = params.B * params.l * v * cosA;
+      const I = (params.V - emf) / params.R;
+      const Fb = I * params.B * params.l; // 수평 오른쪽 방향 자기력
+      const Fb_along = Fb * cosA;
+      const Fg_along = -params.m * G * sinA;
+      const a = (Fb_along + Fg_along) / params.m;
+      return { alpha, cosA, sinA, emf, I, Fb, Fb_along, Fg_along, a };
+    }
+
+    // 4차 룽게-쿠타(RK4) 적분으로 정밀한 미분방정식 풀이
+    function stepRK4(dt) {
+      const s0 = state.s;
+      const v0 = state.v;
+
+      const k1s = v0;
+      const k1v = computePhysics(s0, v0).a;
+
+      const k2s = v0 + 0.5 * dt * k1v;
+      const k2v = computePhysics(s0 + 0.5 * dt * k1s, k2s).a;
+
+      const k3s = v0 + 0.5 * dt * k2v;
+      const k3v = computePhysics(s0 + 0.5 * dt * k2s, k3s).a;
+
+      const k4s = v0 + dt * k3v;
+      const k4v = computePhysics(s0 + dt * k3s, k4s).a;
+
+      state.s += (dt / 6) * (k1s + 2 * k2s + 2 * k3s + k4s);
+      state.v += (dt / 6) * (k1v + 2 * k2v + 2 * k3v + k4v);
+      state.t += dt;
+
+      // 양 끝단 경계 조건
+      if (state.s < S_MIN) {
+        state.s = S_MIN;
+        if (state.v < 0) state.v = -0.35 * state.v; // 왼쪽 끝 반발
+      }
+      if (state.s > S_MAX) {
+        state.s = S_MAX;
+        if (state.v > 0) state.v = 0; // 빗면 상단 정지
+      }
+    }
+
+    // 빗면에서의 이론적 종단 속도 (위쪽 +)
+    function getTerminalVelocity() {
+      const th = params.thetaDeg * Math.PI / 180;
+      const c = Math.cos(th);
+      const s = Math.sin(th);
+      return (params.V / (params.B * params.l * c)) -
+             (params.R * params.m * G * s) / (params.B * params.B * params.l * params.l * c * c);
+    }
+
+    // 프리셋 적용
+    function applyPreset(num) {
+      document.querySelectorAll('.presets button').forEach((b, i) => {
+        b.classList.toggle('active', i + 1 === num);
+      });
+      if (num === 1) {
+        // Ⅰ. 정지 평형: V = (R m g tanθ) / (B l)
+        Object.assign(params, { B: 1.5, R: 2.0, m: 0.5, l: 1.0, thetaDeg: 30, s0: 2.5 });
+        const th = params.thetaDeg * Math.PI / 180;
+        params.V = Number(((params.R * params.m * G * Math.tan(th)) / (params.B * params.l)).toFixed(2));
+      } else if (num === 2) {
+        // Ⅱ. 빗면 상승 -> 종단 속도
+        Object.assign(params, { V: 6.5, B: 1.5, R: 2.0, m: 0.5, l: 1.0, thetaDeg: 30, s0: 1.0 });
+      } else if (num === 3) {
+        // Ⅲ. 빗면 하강 -> 종단 속도 (충분히 위에서 출발)
+        Object.assign(params, { V: 1.5, B: 1.5, R: 2.0, m: 0.5, l: 1.0, thetaDeg: 30, s0: 6.2 });
+      } else if (num === 4) {
+        // Ⅲ 심화. 수평면 진입 & 경계 감쇠 진동
+        Object.assign(params, { V: 4.0, B: 1.0, R: 4.5, m: 0.5, l: 1.0, thetaDeg: 35, s0: 2.5 });
+      }
+      syncSlidersFromParams();
+      resetSim();
+    }
+
+    function syncSlidersFromParams() {
+      const map = [
+        ['inV', 'valV', params.V, v => `${v.toFixed(2)} V`],
+        ['inB', 'valB', params.B, v => `${v.toFixed(2)} T`],
+        ['inR', 'valR', params.R, v => `${v.toFixed(2)} Ω`],
+        ['inM', 'valM', params.m, v => `${v.toFixed(2)} kg`],
+        ['inL', 'valL', params.l, v => `${v.toFixed(2)} m`],
+        ['inTheta', 'valTheta', params.thetaDeg, v => `${v}°`],
+        ['inS0', 'valS0', params.s0, v => `${v.toFixed(2)} m`],
+      ];
+      for (const [id, lbl, val, fmt] of map) {
+        document.getElementById(id).value = val;
+        document.getElementById(lbl).textContent = fmt(val);
+      }
+    }
+
+    // 슬라이더 이벤트 연결
+    function bindSlider(id, key, lblId, fmt, resetOnChange = false) {
+      document.getElementById(id).addEventListener('input', e => {
+        params[key] = parseFloat(e.target.value);
+        document.getElementById(lblId).textContent = fmt(params[key]);
+        if (resetOnChange || !running) {
+          state.s = params.s0;
+          state.v = 0;
+          state.t = 0;
+          history = [];
+        }
+        updateCaseBox();
+        renderAll();
+      });
+    }
+    bindSlider('inV', 'V', 'valV', v => `${v.toFixed(2)} V`);
+    bindSlider('inB', 'B', 'valB', v => `${v.toFixed(2)} T`);
+    bindSlider('inR', 'R', 'valR', v => `${v.toFixed(2)} Ω`);
+    bindSlider('inM', 'm', 'valM', v => `${v.toFixed(2)} kg`);
+    bindSlider('inL', 'l', 'valL', v => `${v.toFixed(2)} m`);
+    bindSlider('inTheta', 'thetaDeg', 'valTheta', v => `${v}°`);
+    bindSlider('inS0', 's0', 'valS0', v => `${v.toFixed(2)} m`, true);
+    document.getElementById('showVectors').addEventListener('change', renderSim);
+
+    function toggleRun() {
+      running = !running;
+      document.getElementById('startBtn').textContent = running ? '일시정지' : '계속 실행';
+      if (running && history.length === 0) {
+        const p = computePhysics(state.s, state.v);
+        history.push({ t: 0, v: state.v, I: p.I, s: state.s });
+      }
+      lastTime = null;
+    }
+
+    function resetSim() {
+      running = false;
+      state = { t: 0, s: params.s0, v: 0 };
+      history = [];
+      document.getElementById('startBtn').textContent = '스위치 닫기 (시작)';
+      updateCaseBox();
+      renderAll();
+    }
+
+    function clearHistory() {
+      history = [];
+      renderGraphs();
+    }
+
+    // Ⅰ / Ⅱ / Ⅲ 조건 자동 판별 표시
+    function updateCaseBox() {
+      const th = params.thetaDeg * Math.PI / 180;
+      const mgSin = params.m * G * Math.sin(th);
+      const fb0Cos = (params.V / params.R) * params.B * params.l * Math.cos(th);
+      const diff = fb0Cos - mgSin;
+
+      let badge = '', color = '', desc = '';
+      if (Math.abs(diff) < 0.03) {
+        badge = '경우 Ⅰ : 정지 평형';
+        color = '#38bdf8';
+        desc = '초기 자기력 성분과 중력 성분이 같아 도체가 움직이지 않으며 유도 기전력도 0입니다.';
+      } else if (diff > 0) {
+        badge = '경우 Ⅱ : 빗면 상승 → 종단 속도';
+        color = '#4ade80';
+        desc = '자기력 성분이 커서 위로 가속하며, 유도 전류가 전지와 반대 방향으로 생겨 종단 속도에 수렴합니다.';
+      } else {
+        badge = '경우 Ⅲ : 빗면 하강 (+ 수평면 감쇠 진동)';
+        color = '#fb7185';
+        desc = '중력 성분이 커서 아래로 내려옵니다. 수평면에 닿으면 자기력이 브레이크·반전 역할을 하여 경계(s=0) 부근에서 감쇠 진동합니다.';
+      }
+
+      const zone = state.s > CORNER_W ? '빗면 위' : (state.s < -CORNER_W ? '수평면 위' : '경계(s≈0)');
+      document.getElementById('caseBox').innerHTML = `
+        <span class="badge" style="background:${color}22; color:${color}; border:1px solid ${color}55;">${badge}</span>
+        <span class="badge" style="background:#334155; color:#e2e8f0; margin-left:4px;">현재 위치: ${zone}</span><br/>
+        <b>mg sinθ</b> = ${mgSin.toFixed(2)} N &nbsp;|&nbsp; <b>(V/R)Bl cosθ</b> = ${fb0Cos.toFixed(2)} N<br/>
+        <span style="color:#94a3b8;">${desc}</span>
+      `;
+    }
+
+    // 캔버스 해상도 보정
+    function fitCanvas(canvas, ctx) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return { w: 0, h: 0 };
+      if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { w: rect.width, h: rect.height };
+    }
+
+    function drawArrow(ctx, x1, y1, x2, y2, color, label) {
+      const dx = x2 - x1, dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      if (len < 3) return;
+      const ang = Math.atan2(dy, dx);
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      const head = 8;
+      ctx.beginPath();
+      ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - head * Math.cos(ang - 0.45), y2 - head * Math.sin(ang - 0.45));
+      ctx.lineTo(x2 - head * Math.cos(ang + 0.45), y2 - head * Math.sin(ang + 0.45));
+      ctx.closePath();
+      ctx.fill();
+
+      if (label) {
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText(label, x2 + 6 * Math.cos(ang), y2 + 6 * Math.sin(ang) + 4);
+      }
+      ctx.restore();
+    }
+
+    // 측면 보기 그리기 (지정된 사각 영역 yOffset, vh 내부)
+    function drawSideView(ctx, w, yOffset, vh, originX, scale, phys) {
+      const th = params.thetaDeg * Math.PI / 180;
+      const originY = yOffset + vh * 0.80;
+
+      const toScreen = (sVal) => {
+        if (sVal <= 0) return { x: originX + sVal * scale, y: originY };
+        return { x: originX + sVal * Math.cos(th) * scale, y: originY - sVal * Math.sin(th) * scale };
+      };
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, yOffset, w, vh);
+      ctx.clip();
+
+      // 1. 균일한 연직 아래 방향 자기장 B 배경 화살표
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.18)';
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+      ctx.lineWidth = 1.3;
+      const cols = 10;
+      for (let i = 1; i < cols; i++) {
+        const gx = (w / cols) * i;
+        ctx.beginPath();
+        ctx.moveTo(gx, yOffset + 22);
+        ctx.lineTo(gx, yOffset + vh - 18);
+        ctx.stroke();
+        for (let gy = yOffset + 60; gy < yOffset + vh - 26; gy += 85) {
+          ctx.beginPath();
+          ctx.moveTo(gx, gy);
+          ctx.lineTo(gx - 4, gy - 8);
+          ctx.lineTo(gx + 4, gy - 8);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.9)';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText(`측면 보기  |  ↓ 균일 자기장 B = ${params.B.toFixed(2)} T`, 14, yOffset + 22);
+      ctx.restore();
+
+      // 2. 바닥선 & 빗면 삼각형 영역
+      const pLeft = toScreen(S_MIN);
+      const pCorner = toScreen(0);
+      const pTop = toScreen(S_MAX);
+
+      ctx.save();
+      ctx.fillStyle = 'rgba(51, 65, 85, 0.35)';
+      ctx.beginPath();
+      ctx.moveTo(pCorner.x, pCorner.y);
+      ctx.lineTo(pTop.x, pTop.y);
+      ctx.lineTo(pTop.x, pCorner.y);
+      ctx.closePath();
+      ctx.fill();
+
+      // 레일 (수평면 + 빗면)
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pLeft.x, pLeft.y);
+      ctx.lineTo(pCorner.x, pCorner.y);
+      ctx.lineTo(pTop.x, pTop.y);
+      ctx.stroke();
+
+      // 왼쪽 끝 벽 (전원/저항 위치)
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(pLeft.x, pLeft.y - 26);
+      ctx.lineTo(pLeft.x, pLeft.y + 8);
+      ctx.stroke();
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '11px sans-serif';
+      ctx.fillText('전원 V / 저항 R', pLeft.x - 10, pLeft.y + 22);
+
+      // 각도 θ 호
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(pCorner.x, pCorner.y, 32, -th, 0);
+      ctx.stroke();
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = '12px sans-serif';
+      ctx.fillText(`θ=${params.thetaDeg}°`, pCorner.x + 38, pCorner.y - 8);
+      ctx.fillStyle = '#64748b';
+      ctx.fillText('경계 (s=0)', pCorner.x - 24, pCorner.y + 18);
+      ctx.restore();
+
+      // 3. 도체 막대 (단면 원) 그리기
+      const rodPos = toScreen(state.s);
+      const nx = -Math.sin(phys.alpha);
+      const ny = -Math.cos(phys.alpha);
+      const r = 10;
+      const cx = rodPos.x + nx * (r + 2);
+      const cy = rodPos.y + ny * (r + 2);
+
+      // 막대 본체
+      ctx.save();
+      ctx.fillStyle = '#f8fafc';
+      ctx.strokeStyle = running ? '#38bdf8' : '#94a3b8';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // 전류 방향 기호 (I > 0: 지면에서 나오는 방향 ⊙, I < 0: 들어가는 방향 ⊗)
+      if (running && Math.abs(phys.I) > 0.02) {
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        if (phys.I > 0) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(cx - 4, cy - 4); ctx.lineTo(cx + 4, cy + 4);
+          ctx.moveTo(cx + 4, cy - 4); ctx.lineTo(cx - 4, cy + 4);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+
+      // 4. 힘 벡터 표시
+      if (document.getElementById('showVectors').checked) {
+        const fScale = 14; // N -> px
+        // 중력 mg (연직 아래)
+        drawArrow(ctx, cx, cy, cx, cy + params.m * G * fScale, '#fb7185', 'mg');
+        // 자기력 F_B (수평 오른쪽)
+        if (running) {
+          drawArrow(ctx, cx, cy, cx + phys.Fb * fScale, cy, '#4ade80', 'F_B');
+          // 빗면 나란한 알짜힘 (노란색)
+          const fNet = phys.Fb_along + phys.Fg_along;
+          const tx = Math.cos(phys.alpha);
+          const ty = -Math.sin(phys.alpha);
+          drawArrow(ctx, cx, cy, cx + fNet * tx * fScale, cy + fNet * ty * fScale, '#fbbf24', 'F_net');
+        }
+      }
+
+      ctx.restore();
+    }
+
+    // 위에서 보기 (평면도: ㄷ자형 레일, ⊗ 자기장, 전류 루프, 도체 막대) 그리기
+    function drawTopView(ctx, w, yOffset, vh, originX, scale, phys) {
+      const th = params.thetaDeg * Math.PI / 180;
+      const centerY = yOffset + vh * 0.54;
+      const halfL = Math.max(34, (params.l * scale) / 2);
+      const yTopRail = centerY - halfL;
+      const yBotRail = centerY + halfL;
+
+      const projX = (sVal) => {
+        if (sVal <= 0) return originX + sVal * scale;
+        return originX + sVal * Math.cos(th) * scale;
+      };
+
+      const xLeft = projX(S_MIN);
+      const xCorner = projX(0);
+      const xRight = projX(S_MAX);
+      const xRod = projX(state.s);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, yOffset, w, vh);
+      ctx.clip();
+
+      // 1. 화면 들어가는 방향(연직 아래) 균일 자기장 ⊗ 기호 격자
+      ctx.save();
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+      ctx.lineWidth = 1.2;
+      const cols = 10;
+      const stepY = vh < 260 ? 52 : 68;
+      for (let i = 1; i < cols; i++) {
+        const gx = (w / cols) * i;
+        for (let gy = yOffset + 46; gy < yOffset + vh - 20; gy += stepY) {
+          ctx.beginPath();
+          ctx.arc(gx, gy, 6, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(gx - 3.5, gy - 3.5); ctx.lineTo(gx + 3.5, gy + 3.5);
+          ctx.moveTo(gx + 3.5, gy - 3.5); ctx.lineTo(gx - 3.5, gy + 3.5);
+          ctx.stroke();
+        }
+      }
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.9)';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText(`위에서 보기 (평면도)  |  ⊗ 자기장 B = ${params.B.toFixed(2)} T (연직 아래 · 화면 들어가는 방향)`, 14, yOffset + 22);
+      ctx.restore();
+
+      // 2. 수평면 구간 vs 빗면 투영 구간 배경 구분
+      ctx.save();
+      ctx.fillStyle = 'rgba(51, 65, 85, 0.26)';
+      ctx.fillRect(xCorner, yTopRail - 16, xRight - xCorner, (yBotRail - yTopRail) + 32);
+
+      // 폐회로 면적 (자기선속 영역) 강조
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.10)';
+      ctx.fillRect(xLeft, yTopRail, Math.max(0, xRod - xLeft), yBotRail - yTopRail);
+
+      // 경계선 (s = 0)
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(xCorner, yTopRail - 20);
+      ctx.lineTo(xCorner, yBotRail + 22);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '11px sans-serif';
+      ctx.fillText('수평면 구간', Math.max(14, (xLeft + xCorner) / 2 - 28), yBotRail + 36);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText(`빗면 투영 구간 (cosθ=${Math.cos(th).toFixed(2)})`, (xCorner + xRight) / 2 - 66, yBotRail + 36);
+      ctx.fillStyle = '#64748b';
+      ctx.fillText('경계 (s=0)', xCorner - 26, yTopRail - 24);
+      ctx.restore();
+
+      // 3. ㄷ자형 레일 본체 (위 레일, 아래 레일, 왼쪽 연결선)
+      ctx.save();
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      // 위쪽 & 아래쪽 평행 레일
+      ctx.beginPath();
+      ctx.moveTo(xLeft, yTopRail);
+      ctx.lineTo(xRight, yTopRail);
+      ctx.moveTo(xLeft, yBotRail);
+      ctx.lineTo(xRight, yBotRail);
+      ctx.stroke();
+
+      // 왼쪽 연결선 (전원 V 및 저항 R 배치용 간격 비우기)
+      const midY = (yTopRail + yBotRail) / 2;
+      const batY = yTopRail + (yBotRail - yTopRail) * 0.30;
+      const resY = yTopRail + (yBotRail - yTopRail) * 0.70;
+      ctx.beginPath();
+      ctx.moveTo(xLeft, yTopRail);
+      ctx.lineTo(xLeft, batY - 5);
+      ctx.moveTo(xLeft, batY + 5);
+      ctx.lineTo(xLeft, resY - 14);
+      ctx.moveTo(xLeft, resY + 14);
+      ctx.lineTo(xLeft, yBotRail);
+      ctx.stroke();
+
+      // 전원 V 기호 (+ 위 긴 선, - 아래 짧은 굵은 선)
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(xLeft - 12, batY - 5); ctx.lineTo(xLeft + 12, batY - 5);
+      ctx.lineWidth = 4;
+      ctx.moveTo(xLeft - 7, batY + 5); ctx.lineTo(xLeft + 7, batY + 5);
+      ctx.stroke();
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = 'bold 11px sans-serif';
+      ctx.fillText('+', xLeft - 20, batY - 3);
+      ctx.fillText('-', xLeft - 19, batY + 11);
+      ctx.fillText(`V`, xLeft + 16, batY + 4);
+
+      // 저항 R 지그재그 기호
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(xLeft, resY - 14);
+      ctx.lineTo(xLeft - 6, resY - 9);
+      ctx.lineTo(xLeft + 6, resY - 3);
+      ctx.lineTo(xLeft - 6, resY + 3);
+      ctx.lineTo(xLeft + 6, resY + 9);
+      ctx.lineTo(xLeft, resY + 14);
+      ctx.stroke();
+      ctx.fillStyle = '#c084fc';
+      ctx.fillText(`R`, xLeft + 12, resY + 4);
+
+      // 도체 길이 l 치수 표시 (오른쪽 끝 바깥)
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.5)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(xRight + 10, yTopRail); ctx.lineTo(xRight + 18, yTopRail);
+      ctx.moveTo(xRight + 10, yBotRail); ctx.lineTo(xRight + 18, yBotRail);
+      ctx.moveTo(xRight + 14, yTopRail); ctx.lineTo(xRight + 14, yBotRail);
+      ctx.stroke();
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '11px sans-serif';
+      ctx.fillText(`l=${params.l.toFixed(1)}m`, xRight + 20, midY + 4);
+      ctx.restore();
+
+      // 4. 도체 막대 (위아래 레일을 가로지르는 금속 막대)
+      ctx.save();
+      ctx.strokeStyle = running ? '#38bdf8' : '#e2e8f0';
+      ctx.lineWidth = 8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(xRod, yTopRail - 10);
+      ctx.lineTo(xRod, yBotRail + 10);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(xRod, yTopRail - 10);
+      ctx.lineTo(xRod, yBotRail + 10);
+      ctx.stroke();
+      ctx.restore();
+
+      // 5. 폐회로 전류 방향 화살표 (I > 0: 시계방향, I < 0: 반시계방향)
+      if (running && Math.abs(phys.I) > 0.02) {
+        const dir = phys.I > 0 ? 1 : -1; // +1: 시계방향 (막대에서 아래로 ↓)
+        const midLoopX = (xLeft + xRod) / 2;
+        if (xRod - xLeft > 36) {
+          // 위 레일 전류
+          drawArrow(ctx, midLoopX - 14 * dir, yTopRail, midLoopX + 14 * dir, yTopRail, '#38bdf8');
+          // 아래 레일 전류
+          drawArrow(ctx, midLoopX + 14 * dir, yBotRail, midLoopX - 14 * dir, yBotRail, '#38bdf8');
+        }
+        // 도체 막대 내부 전류 화살표
+        drawArrow(ctx, xRod, centerY - 14 * dir, xRod, centerY + 14 * dir, '#38bdf8');
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText(`I=${phys.I.toFixed(2)}A`, xRod + 8, yTopRail - 12);
+      }
+
+      // 6. 힘 및 속도 벡터 표시 (위에서 본 수평 자기력 F_B, 수평 투영 속도 v_x)
+      if (document.getElementById('showVectors').checked) {
+        const fScale = 14;
+        if (running) {
+          drawArrow(ctx, xRod, centerY, xRod + phys.Fb * fScale, centerY, '#4ade80', 'F_B');
+        }
+        const vx = state.v * phys.cosA;
+        if (Math.abs(vx) > 0.05) {
+          drawArrow(ctx, xRod, centerY - 22, xRod + vx * 14, centerY - 22, '#fbbf24', 'v_x');
+        }
+      }
+
+      ctx.restore();
+    }
+
+    // 메인 2D 시뮬레이션 그리기 (측면 / 위에서 / 함께 보기)
+    function renderSim() {
+      const { w, h } = fitCanvas(simCanvas, simCtx);
+      if (w === 0 || h === 0) return;
+      const ctx = simCtx;
+      ctx.clearRect(0, 0, w, h);
+
+      const th = params.thetaDeg * Math.PI / 180;
+      const originX = w * 0.35;
+      const maxXNeeded = S_MAX * Math.cos(th) + 0.7;
+      const maxYNeeded = S_MAX * Math.sin(th) + 0.8;
+      const phys = computePhysics(state.s, state.v);
+
+      const horizScale = Math.min((w - originX - 58) / maxXNeeded, (originX - 42) / Math.abs(S_MIN));
+
+      if (viewMode === 'side') {
+        const originY = h * 0.80;
+        const scale = Math.min(horizScale, (originY - 35) / maxYNeeded);
+        drawSideView(ctx, w, 0, h, originX, scale, phys);
+      } else if (viewMode === 'top') {
+        const topScale = Math.min(horizScale, (h - 90) / Math.max(2.2, params.l + 0.6));
+        drawTopView(ctx, w, 0, h, originX, topScale, phys);
+      } else {
+        // 함께 보기: 위쪽 절반(평면도) + 아래쪽 절반(측면도), x축 완벽 정렬
+        const topH = Math.round(h * 0.45);
+        const sideH = h - topH;
+        const sideOriginY = sideH * 0.80;
+        const scale = Math.min(
+          horizScale,
+          (sideOriginY - 30) / maxYNeeded,
+          (topH - 76) / Math.max(2.2, params.l + 0.5)
+        );
+        drawTopView(ctx, w, 0, topH, originX, scale, phys);
+
+        ctx.save();
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, topH);
+        ctx.lineTo(w, topH);
+        ctx.stroke();
+        ctx.restore();
+
+        drawSideView(ctx, w, topH, sideH, originX, scale, phys);
+      }
+
+      // 텔레메트리 갱신
+      const vt = getTerminalVelocity();
+      document.getElementById('mPos').textContent = `${state.t.toFixed(2)} s / ${state.s.toFixed(2)} m`;
+      document.getElementById('mVel').textContent = `${state.v >= 0 ? '+' : ''}${state.v.toFixed(2)} m/s`;
+      document.getElementById('mEmf').textContent = `${phys.emf.toFixed(2)} V`;
+      document.getElementById('mCur').textContent = `${running ? phys.I.toFixed(2) : '0.00 (열림)'} A`;
+      document.getElementById('mFb').textContent = `${running ? phys.Fb.toFixed(2) : '0.00'} N`;
+      document.getElementById('mVt').textContent = `${vt >= 0 ? '+' : ''}${vt.toFixed(2)} m/s`;
+    }
+
+    // 실시간 그래프 그리기 유틸리티
+    function drawTimeGraph(canvas, ctx, key, lineColor, refVal, refColor, unit) {
+      const { w, h } = fitCanvas(canvas, ctx);
+      if (w === 0 || h === 0) return;
+      ctx.clearRect(0, 0, w, h);
+
+      const pad = { l: 42, r: 12, t: 14, b: 22 };
+      const pw = w - pad.l - pad.r;
+      const ph = h - pad.t - pad.b;
+
+      const tMax = Math.max(6, state.t);
+      let yMin = Math.min(0, refVal);
+      let yMax = Math.max(0, refVal);
+      for (const pt of history) {
+        if (pt[key] < yMin) yMin = pt[key];
+        if (pt[key] > yMax) yMax = pt[key];
+      }
+      const span = Math.max(1.0, (yMax - yMin) * 1.25);
+      const mid = (yMax + yMin) / 2;
+      yMin = mid - span / 2;
+      yMax = mid + span / 2;
+
+      const xOf = t => pad.l + (t / tMax) * pw;
+      const yOf = y => pad.t + (1 - (y - yMin) / (yMax - yMin)) * ph;
+
+      // 축 & 0 기준선
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(pad.l, pad.t);
+      ctx.lineTo(pad.l, h - pad.b);
+      ctx.lineTo(w - pad.r, h - pad.b);
+      ctx.stroke();
+
+      if (yMin < 0 && yMax > 0) {
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+        ctx.beginPath();
+        ctx.moveTo(pad.l, yOf(0));
+        ctx.lineTo(w - pad.r, yOf(0));
+        ctx.stroke();
+      }
+
+      // 기준 점선 (종단속도 또는 V/R)
+      if (Number.isFinite(refVal) && refVal >= yMin && refVal <= yMax) {
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = refColor;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(pad.l, yOf(refVal));
+        ctx.lineTo(w - pad.r, yOf(refVal));
+        ctx.stroke();
+        ctx.fillStyle = refColor;
+        ctx.font = '10px sans-serif';
+        ctx.fillText(`${refVal.toFixed(2)} ${unit}`, w - pad.r - 58, yOf(refVal) - 4);
+        ctx.restore();
+      }
+
+      // 데이터 곡선
+      if (history.length > 1) {
+        ctx.strokeStyle = lineColor;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        history.forEach((pt, idx) => {
+          const px = xOf(pt.t), py = yOf(pt[key]);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+      }
+
+      // 눈금 텍스트
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '10px sans-serif';
+      ctx.fillText(yMax.toFixed(1), 4, pad.t + 8);
+      ctx.fillText(yMin.toFixed(1), 4, h - pad.b);
+      ctx.fillText(`${tMax.toFixed(1)}s`, w - pad.r - 24, h - 6);
+    }
+
+    function renderGraphs() {
+      const vt = getTerminalVelocity();
+      drawTimeGraph(velCanvas, velCtx, 'v', '#38bdf8', vt, '#fbbf24', 'm/s');
+      drawTimeGraph(curCanvas, curCtx, 'I', '#4ade80', params.V / params.R, '#c084fc', 'A');
+    }
+
+    function renderAll() {
+      renderSim();
+      renderGraphs();
+    }
+
+    // 메인 애니메이션 루프
+    function loop(ts) {
+      if (running) {
+        if (lastTime === null) lastTime = ts;
+        const dtReal = Math.min(0.05, (ts - lastTime) / 1000);
+        lastTime = ts;
+
+        const subSteps = 20;
+        const dt = dtReal / subSteps;
+        for (let i = 0; i < subSteps; i++) stepRK4(dt);
+
+        const p = computePhysics(state.s, state.v);
+        history.push({ t: state.t, v: state.v, I: p.I, s: state.s });
+        if (history.length > 3000) history.shift();
+
+        updateCaseBox();
+        renderAll();
+      }
+      requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('resize', renderAll);
+    if (window.ResizeObserver) {
+      new ResizeObserver(renderAll).observe(simCanvas);
+    }
+    applyPreset(4); // 기본으로 '수평면 감쇠 진동' 프리셋 로드
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
